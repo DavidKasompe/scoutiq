@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { competitors } from '@/lib/db/schema';
@@ -26,12 +26,14 @@ export async function POST(
   await db.update(competitors).set({ status: 'scraping' }).where(eq(competitors.id, id));
 
   // Fire background scrape
-  runRescrape(
-    competitor.id,
-    session.user.id,
-    competitor.name,
-    competitor.website || undefined,
-    competitor.customActorId || undefined
+  after(() =>
+    runRescrape(
+      competitor.id,
+      session.user.id,
+      competitor.name,
+      competitor.website || undefined,
+      competitor.customActorId || undefined
+    )
   );
 
   return NextResponse.json({ message: 'Scraping started' });

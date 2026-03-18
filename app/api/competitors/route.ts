@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { competitors, scrapedPages } from '@/lib/db/schema';
@@ -111,7 +111,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: getDbErrorMessage(error) }, { status: 500 });
   }
 
-  runScrapeInBackground(id, session.user.id, name, website, customActorId);
+  after(() => runScrapeInBackground(id, session.user.id, name, website, customActorId));
 
   try {
     const [competitor] = await db.select().from(competitors).where(eq(competitors.id, id));
