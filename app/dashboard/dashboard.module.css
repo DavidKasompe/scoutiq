@@ -94,9 +94,11 @@
 }
 
 .workspaceBody {
-  min-height: calc(100vh - 72px);
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .summaryBar {
@@ -137,6 +139,9 @@
 }
 
 .contentWrap {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   padding: 28px 32px 32px;
 }
 
@@ -288,11 +293,15 @@
 .scrapeNote {
   font-size: 0.82rem;
   color: var(--text-muted);
+  flex: 1;
+  min-width: 0;
 }
 
 .cardActions {
   display: flex;
   gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .chatLink {
@@ -372,6 +381,16 @@
     padding-left: 20px;
     padding-right: 20px;
   }
+
+  .cardFoot {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .cardActions {
+    width: 100%;
+    justify-content: flex-start;
+  }
 }
 
 @media (max-width: 640px) {
@@ -394,6 +413,7 @@
   }
 
   .cardActions :global(.btn) {
-    flex: 1;
+    flex: 1 1 calc(50% - 8px);
+    min-width: 0;
   }
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback, Suspense } from 'react';
+import { Fragment, useState, useEffect, useRef, useCallback, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { signOut, useSession } from '@/lib/auth-client';
@@ -11,6 +11,10 @@ interface Competitor {
   name: string;
   status: string | null;
   category: string | null;
+  website?: string | null;
+  lastScrapedAt?: string | null;
+  pageCount?: number;
+  sourceSummary?: Array<{ source: string; count: number }>;
 }
 
 interface Message {
@@ -20,6 +24,11 @@ interface Message {
   streaming?: boolean;
 }
 
+type ParsedLink = {
+  label: string;
+  url: string;
+};
+
 type ChatErrorPayload = {
   type?: string;
   code?: string;
@@ -28,19 +37,234 @@ type ChatErrorPayload = {
 
 const EMPTY_ASSISTANT_FALLBACK = 'Warning: No response was generated. Check your OpenRouter credits or try a shorter question.';
 
-function renderMarkdown(text: string): string {
-  let result = text
-    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\*(.*?)\*/g, '<em>$1</em>')
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/^### (.*$)/gm, '<h3>$1</h3>')
-    .replace(/^## (.*$)/gm, '<h2>$1</h2>')
-    .replace(/^- (.*$)/gm, '<li>$1</li>')
-    .replace(/\n\n/g, '</p><p>');
+function renderInline(text: string): React.ReactNode[] {
+  const parts = text.split(/(\[[^\]]+\]\((https?:\/\/[^\s)]+)\)|https?:\/\/[^\s]+|\*\*[^*]+\*\*|`[^`]+`)/g).filter(Boolean);
 
-  result = result.replace(/(<li>[\s\S]+?<\/li>(?:\s*<li>[\s\S]+?<\/li>)*)/g, '<ul>$1</ul>');
+  return parts.map((part, index) => {
+    const markdownLink = part.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
+    if (markdownLink) {
+      return (
+        <a key={index} href={markdownLink[2]} target="_blank" rel="noreferrer" className={chatStyles.inlineLink}>
+          {markdownLink[1]}
+        </a>
+      );
+    }
 
-  return result;
+    if (/^https?:\/\/[^\s]+$/.test(part)) {
+      return (
+        <a key={index} href={part} target="_blank" rel="noreferrer" className={chatStyles.inlineLink}>
+          {part}
+        </a>
+      );
+    }
+
+    const strong = part.match(/^\*\*([^*]+)\*\*$/);
+    if (strong) return <strong key={index}>{strong[1]}</strong>;
+
+    const code = part.match(/^`([^`]+)`$/);
+    if (code) return <code key={index}>{code[1]}</code>;
+
+    return <Fragment key={index}>{part}</Fragment>;
+  });
+}
+
+function extractLink(text: string): ParsedLink | null {
+  const markdownLink = text.match(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/);
+  if (markdownLink) {
+    return { label: markdownLink[1], url: markdownLink[2] };
+  }
+
+  const plainLink = text.match(/https?:\/\/[^\s]+/);
+  if (!plainLink) return null;
+
+  return {
+    label: plainLink[0],
+    url: plainLink[0],
+  };
+}
+
+function getYouTubeThumbnail(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    const hostname = parsed.hostname.replace(/^www\./, '');
+    let videoId: string | null = null;
+
+    if (hostname === 'youtu.be') {
+      videoId = parsed.pathname.slice(1);
+    } else if (hostname.endsWith('youtube.com')) {
+      videoId = parsed.searchParams.get('v');
+    }
+
+    return videoId ? `https://img.youtube.com/vi/${videoId}/hqdefault.jpg` : null;
+  } catch {
+    return null;
+  }
+}
+
+function getSourceLabel(text: string): string | null {
+  const sourceMatch = text.match(/\bSource:\s*([a-z_]+)/i);
+  return sourceMatch ? sourceMatch[1].toLowerCase() : null;
+}
+
+function isMarkdownTable(block: string): boolean {
+  const lines = block.split('\n').map((line) => line.trim()).filter(Boolean);
+  return (
+    lines.length >= 2 &&
+    lines.every((line) => line.includes('|')) &&
+    /^\|?[\s:-]+\|[\s|:-]*$/.test(lines[1])
+  );
+}
+
+function renderTable(block: string, key: number) {
+  const lines = block.split('\n').map((line) => line.trim()).filter(Boolean);
+  const rows = lines.map((line) =>
+    line
+      .replace(/^\||\|$/g, '')
+      .split('|')
+      .map((cell) => cell.trim())
+  );
+
+  const [header, , ...body] = rows;
+
+  return (
+    <div key={key} className={chatStyles.tableWrap}>
+      <table className={chatStyles.resultTable}>
+        <thead>
+          <tr>
+            {header.map((cell, index) => (
+              <th key={index}>{renderInline(cell)}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {body.map((row, rowIndex) => (
+            <tr key={rowIndex}>
+              {row.map((cell, cellIndex) => (
+                <td key={cellIndex}>{renderInline(cell)}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function renderResultCard(lines: string[], key: number) {
+  const primary = lines[0];
+  const link = extractLink(lines.join('\n'));
+  const thumbnail = link ? getYouTubeThumbnail(link.url) : null;
+  const source = getSourceLabel(lines.join('\n'));
+  const detailLines = lines.slice(1).filter((line) => !/^Source:\s*/i.test(line));
+
+  return (
+    <article key={key} className={chatStyles.resultCard}>
+      {thumbnail && (
+        <div className={chatStyles.resultThumbWrap}>
+          <img src={thumbnail} alt="" className={chatStyles.resultThumb} />
+        </div>
+      )}
+
+      <div className={chatStyles.resultCardBody}>
+        <p className={chatStyles.resultTitle}>{renderInline(primary)}</p>
+
+        {link && (
+          <p className={chatStyles.resultLink}>
+            <a href={link.url} target="_blank" rel="noreferrer" className={chatStyles.inlineLink}>
+              {link.url}
+            </a>
+          </p>
+        )}
+
+        {detailLines.length > 0 && (
+          <div className={chatStyles.resultMeta}>
+            {detailLines.map((line, index) => (
+              <p key={index} className={chatStyles.resultText}>
+                {renderInline(line)}
+              </p>
+            ))}
+          </div>
+        )}
+
+        {source && <span className={chatStyles.sourceBadge}>{source}</span>}
+      </div>
+    </article>
+  );
+}
+
+function renderAssistantContent(text: string) {
+  const blocks = text
+    .trim()
+    .split(/\n\s*\n/)
+    .map((block) => block.trim())
+    .filter(Boolean);
+
+  return blocks.map((block, blockIndex) => {
+    if (isMarkdownTable(block)) {
+      return renderTable(block, blockIndex);
+    }
+
+    const lines = block.split('\n').map((line) => line.trim()).filter(Boolean);
+    if (lines.length === 0) return null;
+
+    const headingMatch = lines[0].match(/^(?:##?\s*)?([A-Z][A-Za-z\s]+):?$/);
+    if (headingMatch && lines.length > 1) {
+      const bodyLines = lines.slice(1);
+      return (
+        <section key={blockIndex} className={chatStyles.assistantSection}>
+          <h3 className={chatStyles.assistantSectionTitle}>{headingMatch[1]}</h3>
+          <div className={chatStyles.assistantSectionBody}>{renderAssistantContent(bodyLines.join('\n\n'))}</div>
+        </section>
+      );
+    }
+
+    const isList = lines.every((line) => /^([-*]|\d+\.)\s+/.test(line));
+    if (isList) {
+      const ordered = lines.every((line) => /^\d+\.\s+/.test(line));
+      const ListTag = ordered ? 'ol' : 'ul';
+      return (
+        <ListTag key={blockIndex} className={ordered ? chatStyles.orderedList : chatStyles.unorderedList}>
+          {lines.map((line, lineIndex) => (
+            <li key={lineIndex}>{renderInline(line.replace(/^([-*]|\d+\.)\s+/, ''))}</li>
+          ))}
+        </ListTag>
+      );
+    }
+
+    if (/^\d+\.\s+/.test(lines[0])) {
+      return (
+        <div key={blockIndex} className={chatStyles.resultList}>
+          {block
+            .split(/\n(?=\d+\.\s+)/)
+            .map((item, index) => item.trim())
+            .filter(Boolean)
+            .map((item, index) => {
+              const itemLines = item.split('\n').map((line) => line.trim()).filter(Boolean);
+              return renderResultCard(itemLines, index);
+            })}
+        </div>
+      );
+    }
+
+    if (lines.length === 1 && /^https?:\/\//.test(lines[0])) {
+      return (
+        <p key={blockIndex} className={chatStyles.resultLink}>
+          {renderInline(lines[0])}
+        </p>
+      );
+    }
+
+    return (
+      <p key={blockIndex} className={chatStyles.assistantParagraph}>
+        {lines.map((line, lineIndex) => (
+          <Fragment key={lineIndex}>
+            {lineIndex > 0 && <br />}
+            {renderInline(line)}
+          </Fragment>
+        ))}
+      </p>
+    );
+  });
 }
 
 function ChatPageInner() {
@@ -100,6 +324,15 @@ function ChatPageInner() {
   }, [input]);
 
   const selectedCompetitors = competitors.filter((competitor) => selectedIds.has(competitor.id));
+
+  const formatSourceLabel = (source: string) => {
+    if (source === 'youtube_video') return 'YouTube';
+    if (source === 'search') return 'Search';
+    if (source === 'website') return 'Website';
+    if (source === 'reviews') return 'Reviews';
+    if (source === 'news') return 'News';
+    return source.replace(/_/g, ' ');
+  };
 
   const toggleCompetitor = (id: string) => {
     setSelectedIds((previous) => {
@@ -291,7 +524,9 @@ function ChatPageInner() {
                   <div className={chatStyles.scopeMeta}>
                     <span className={chatStyles.scopeName}>{competitor.name}</span>
                     <span className={chatStyles.scopeCategory}>
-                      {competitor.category || competitor.status || 'Competitor'}
+                      {competitor.pageCount && competitor.pageCount > 0
+                        ? `${competitor.pageCount} sources · ${competitor.category || competitor.status || 'Competitor'}`
+                        : competitor.category || competitor.status || 'Competitor'}
                     </span>
                   </div>
 
@@ -349,9 +584,25 @@ function ChatPageInner() {
           <div className={chatStyles.selectedBar}>
             {selectedCompetitors.length > 0 ? (
               selectedCompetitors.map((competitor) => (
-                <span key={competitor.id} className={chatStyles.selectedChip}>
-                  {competitor.name}
-                </span>
+                <div key={competitor.id} className={chatStyles.selectedInfoCard}>
+                  <span className={chatStyles.selectedChip}>{competitor.name}</span>
+                  <span className={chatStyles.selectedMeta}>
+                    {competitor.status === 'scraping'
+                      ? 'Refreshing now'
+                      : competitor.lastScrapedAt
+                        ? `Updated ${new Date(competitor.lastScrapedAt).toLocaleDateString()}`
+                        : 'No scrape yet'}
+                  </span>
+                  {competitor.sourceSummary && competitor.sourceSummary.length > 0 && (
+                    <div className={chatStyles.selectedSources}>
+                      {competitor.sourceSummary.slice(0, 3).map((entry) => (
+                        <span key={entry.source} className={chatStyles.selectedSourceBadge}>
+                          {formatSourceLabel(entry.source)} · {entry.count}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
               ))
             ) : (
               <span className={chatStyles.selectedHint}>Select at least one competitor to focus the chat.</span>
@@ -431,12 +682,9 @@ function ChatPageInner() {
                         <span />
                       </div>
                     ) : (
-                      <div
-                        className={`${chatStyles.messageBody} ${message.role === 'user' ? chatStyles.messageBodyUser : chatStyles.messageBodyAssistant}`}
-                        dangerouslySetInnerHTML={{
-                          __html: message.role === 'assistant' ? `<p>${renderMarkdown(message.content)}</p>` : message.content,
-                        }}
-                      />
+                      <div className={`${chatStyles.messageBody} ${message.role === 'user' ? chatStyles.messageBodyUser : chatStyles.messageBodyAssistant}`}>
+                        {message.role === 'assistant' ? renderAssistantContent(message.content) : message.content}
+                      </div>
                     )}
                   </article>
                 ))}

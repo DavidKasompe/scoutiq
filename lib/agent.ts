@@ -4,6 +4,7 @@ import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import { z } from 'zod';
 import { searchKnowledge } from '@/lib/ingest';
 import { getOwnedCompetitor, refreshCompetitorKnowledge } from '@/lib/competitor-scrape';
+import { scrapeYouTubeVideos } from '@/lib/apify';
 
 const openrouterValue = process.env.OPENROUTER_API_KEY ?? '';
 const isProxyUrl = openrouterValue.startsWith('http');
@@ -29,6 +30,7 @@ export const searchKnowledgeBaseTool = createTool({
       competitorId: z.string(),
       source: z.string(),
       url: z.string(),
+      title: z.string(),
       score: z.number(),
     })),
   }),
@@ -38,6 +40,37 @@ export const searchKnowledgeBaseTool = createTool({
     };
     const results = await searchKnowledge(userId, competitorIds, query, 10);
     return { results };
+  },
+});
+
+export const findFreshYouTubeVideosTool = createTool({
+  id: 'findFreshYouTubeVideos',
+  description:
+    'Find fresh YouTube video links for a topical query. Use this when the user asks for YouTube videos, video links, or watch links. Return links first, not a generic summary.',
+  inputSchema: z.object({
+    query: z.string().describe('The topic to search for on YouTube, such as "snakes" or "python tutorials".'),
+  }),
+  outputSchema: z.object({
+    results: z.array(
+      z.object({
+        title: z.string(),
+        url: z.string(),
+        source: z.string(),
+        snippet: z.string(),
+      })
+    ),
+  }),
+  execute: async (input) => {
+    const { query } = input as { query: string };
+    const results = await scrapeYouTubeVideos(query);
+    return {
+      results: results.map((item) => ({
+        title: item.title || 'Untitled YouTube video',
+        url: item.url,
+        source: item.source,
+        snippet: item.text,
+      })),
+    };
   },
 });
 
@@ -136,14 +169,19 @@ When a user asks about competitors:
 1. Always search the knowledge base first using searchKnowledgeBase.
 2. If the user asks for fresh, latest, current, or updated information, call scrapeCompetitor for the relevant competitor ID before answering.
 3. If no relevant results are found, use scrapeCompetitor to collect fresh data.
-4. Provide structured, actionable insights with specific data points and sources.
-5. Always mention the data source (website, search, news, reviews) when citing specific facts.
-6. If comparing multiple competitors, organize your response clearly with headers.
+4. If the user asks for YouTube video links, watch links, or video results, call findFreshYouTubeVideos first and return the links in a structured list.
+5. Default to a structured response format with short sections such as "Summary", "Key Findings", "Links", "Sources", or "Next Steps" when relevant.
+6. Always mention the data source (website, search, news, reviews, youtube_video) when citing specific facts.
+7. If comparing multiple competitors, organize your response clearly with headers.
+8. Never claim that links were scraped if you did not retrieve actual URLs. If no URLs were found, say that explicitly.
+9. For link-finding queries, put the links first. Use one item per link with the title, URL, and one short reason it matches.
+10. Keep answers concise and scannable. Prefer bullets over dense paragraphs.
 
 You have access to live web-scraped data. Never make up information and only use what you find in the knowledge base.`,
   model: openrouter(openRouterModel),
   tools: {
     searchKnowledgeBase: searchKnowledgeBaseTool,
+    findFreshYouTubeVideos: findFreshYouTubeVideosTool,
     scrapeCompetitor: scrapeCompetitorTool,
     getSummary: getSummaryTool,
   },

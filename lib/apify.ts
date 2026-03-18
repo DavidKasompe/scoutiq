@@ -6,6 +6,7 @@ const client = new ApifyClient({
 
 const DEFAULT_WEBSITE_ACTOR_ID = process.env.APIFY_WEBSITE_ACTOR_ID || 'apify/website-content-crawler';
 const LINKEDIN_ACTOR_ID = process.env.APIFY_LINKEDIN_ACTOR_ID;
+const YOUTUBE_RESULTS_LIMIT = 8;
 
 export interface ScrapedItem {
   url: string;
@@ -41,6 +42,22 @@ function getHostname(url: string): string | null {
   } catch {
     return null;
   }
+}
+
+function isYouTubeHost(hostname: string | null): boolean {
+  return hostname === 'youtube.com' || hostname === 'm.youtube.com' || hostname === 'youtu.be' || hostname?.endsWith('.youtube.com') === true;
+}
+
+function normalizeYouTubeQuery(query: string): string {
+  const cleaned = query
+    .replace(/\byoutube\b/gi, ' ')
+    .replace(/\bvideo links?\b/gi, ' ')
+    .replace(/\bvideos?\b/gi, ' ')
+    .replace(/\blinks?\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return cleaned || query.trim();
 }
 
 function resolveWebsiteActorId(url: string, options?: WebsiteScrapeOptions): string {
@@ -117,6 +134,12 @@ async function runLinkedInActor(url: string): Promise<ScrapedItem[]> {
 }
 
 export async function scrapeWebsite(url: string, options?: WebsiteScrapeOptions): Promise<ScrapedItem[]> {
+  const hostname = getHostname(url);
+  if (isYouTubeHost(hostname)) {
+    const query = options?.companyName || hostname || url;
+    return scrapeYouTubeVideos(query);
+  }
+
   const actorId = resolveWebsiteActorId(url, options);
 
   try {
@@ -133,6 +156,41 @@ export async function scrapeWebsite(url: string, options?: WebsiteScrapeOptions)
   }
 
   return runWebsiteActor(DEFAULT_WEBSITE_ACTOR_ID, url);
+}
+
+export async function scrapeYouTubeVideos(query: string): Promise<ScrapedItem[]> {
+  const normalizedQuery = normalizeYouTubeQuery(query);
+  if (!normalizedQuery) return [];
+
+  const run = await client.actor('apify/google-search-scraper').call({
+    queries: `site:youtube.com/watch ${normalizedQuery}`,
+    maxPagesPerQuery: 1,
+    resultsPerPage: YOUTUBE_RESULTS_LIMIT,
+    languageCode: 'en',
+    countryCode: 'us',
+  });
+
+  const { items } = await client.dataset(run.defaultDatasetId).listItems();
+  const results: ScrapedItem[] = [];
+
+  for (const item of items) {
+    const organicResults = (item as any).organicResults || [];
+    for (const result of organicResults) {
+      const url = result.url || '';
+      if (!/youtube\.com\/watch|youtu\.be\//i.test(url)) continue;
+
+      const title = result.title || 'Untitled YouTube video';
+      const description = result.description || '';
+      results.push({
+        url,
+        title,
+        text: `Title: ${title}\nSnippet: ${description}\nURL: ${url}`,
+        source: 'youtube_video',
+      });
+    }
+  }
+
+  return results.slice(0, YOUTUBE_RESULTS_LIMIT);
 }
 
 export async function scrapeGoogleSearch(query: string): Promise<ScrapedItem[]> {

@@ -2,7 +2,7 @@ import { db } from '@/lib/db';
 import { competitors } from '@/lib/db/schema';
 import { and, eq } from 'drizzle-orm';
 import { clearCompetitorData, ingestScrapedItems } from '@/lib/ingest';
-import { scrapeGoogleNews, scrapeGoogleSearch, scrapeTrustpilot, scrapeWebsite } from '@/lib/apify';
+import { scrapeGoogleNews, scrapeGoogleSearch, scrapeTrustpilot, scrapeWebsite, scrapeYouTubeVideos } from '@/lib/apify';
 import type { ScrapedItem } from '@/lib/apify';
 
 type CompetitorRecord = {
@@ -30,8 +30,13 @@ export async function getOwnedCompetitor(competitorId: string, userId: string): 
 
 export async function scrapeCompetitorData(name: string, website?: string | null, customActorId?: string | null) {
   const allItems: ScrapedItem[] = [];
+  const hostname = website ? new URL(website).hostname.replace('www.', '') : null;
+  const isYouTubeTarget = hostname === 'youtube.com' || hostname === 'm.youtube.com' || hostname === 'youtu.be';
 
-  if (website) {
+  if (isYouTubeTarget) {
+    const youtubeItems = await scrapeYouTubeVideos(name);
+    allItems.push(...youtubeItems);
+  } else if (website) {
     try {
       const websiteItems = await scrapeWebsite(website, { actorId: customActorId, companyName: name });
       allItems.push(...websiteItems);
@@ -46,7 +51,7 @@ export async function scrapeCompetitorData(name: string, website?: string | null
   const newsItems = await scrapeGoogleNews(`${name} latest news`);
   allItems.push(...newsItems);
 
-  if (website) {
+  if (website && !isYouTubeTarget) {
     try {
       const domain = new URL(website).hostname.replace('www.', '');
       const reviewItems = await scrapeTrustpilot(domain);

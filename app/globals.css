@@ -239,11 +239,13 @@ p { color: var(--text-secondary); }
 
 /* Shared app shell */
 .app-shell {
-  min-height: 100vh;
+  height: 100dvh;
+  min-height: 100dvh;
   display: grid;
   grid-template-columns: 280px minmax(0, 1fr);
   background: var(--bg-base);
   color: var(--text-primary);
+  overflow: hidden;
   transition: grid-template-columns var(--transition-slow);
 }
 
@@ -294,6 +296,8 @@ p { color: var(--text-secondary); }
   min-width: 0;
   display: flex;
   flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .app-header {

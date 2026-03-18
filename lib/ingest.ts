@@ -51,12 +51,16 @@ function extractQueryTerms(query: string): string[] {
     .slice(0, 8);
 }
 
+function isVideoLinkQuery(query: string): boolean {
+  return /(youtube|video|videos|watch|links?)/i.test(query);
+}
+
 async function searchKnowledgeByKeywords(
   userId: string,
   competitorIds: string[],
   query: string,
   topK = 8
-): Promise<Array<{ chunk: string; competitorId: string; source: string; url: string; score: number }>> {
+): Promise<Array<{ chunk: string; competitorId: string; source: string; url: string; title: string; score: number }>> {
   if (competitorIds.length === 0) return [];
 
   const terms = extractQueryTerms(query);
@@ -68,12 +72,13 @@ async function searchKnowledgeByKeywords(
     )
   );
 
-  const rows = await db
+  const baseQuery = db
     .select({
       content: scrapedPages.content,
       competitorId: scrapedPages.competitorId,
       source: scrapedPages.source,
       url: scrapedPages.url,
+      title: scrapedPages.title,
       scrapedAt: scrapedPages.scrapedAt,
     })
     .from(scrapedPages)
@@ -83,8 +88,14 @@ async function searchKnowledgeByKeywords(
         inArray(scrapedPages.competitorId, competitorIds),
         filters.length > 0 ? or(...filters) : undefined
       )
-    )
-    .orderBy(desc(scrapedPages.scrapedAt))
+    );
+
+  const rows = await (isVideoLinkQuery(query)
+    ? baseQuery.orderBy(
+        sql`CASE WHEN ${scrapedPages.source} = 'youtube_video' THEN 0 ELSE 1 END`,
+        desc(scrapedPages.scrapedAt)
+      )
+    : baseQuery.orderBy(desc(scrapedPages.scrapedAt)))
     .limit(Math.max(topK, MAX_KEYWORD_RESULTS));
 
   if (rows.length === 0) {
@@ -94,6 +105,7 @@ async function searchKnowledgeByKeywords(
         competitorId: scrapedPages.competitorId,
         source: scrapedPages.source,
         url: scrapedPages.url,
+        title: scrapedPages.title,
         scrapedAt: scrapedPages.scrapedAt,
       })
       .from(scrapedPages)
@@ -111,6 +123,7 @@ async function searchKnowledgeByKeywords(
       competitorId: row.competitorId,
       source: row.source,
       url: row.url,
+      title: row.title || '',
       score: 0.2,
     }));
   }
@@ -120,6 +133,7 @@ async function searchKnowledgeByKeywords(
     competitorId: row.competitorId,
     source: row.source,
     url: row.url,
+    title: row.title || '',
     score: Math.max(0.3, 1 - index * 0.08),
   }));
 }
@@ -187,7 +201,7 @@ export async function searchKnowledge(
   competitorIds: string[],
   query: string,
   topK = 8
-): Promise<Array<{ chunk: string; competitorId: string; source: string; url: string; score: number }>> {
+): Promise<Array<{ chunk: string; competitorId: string; source: string; url: string; title: string; score: number }>> {
   if (competitorIds.length === 0) return [];
 
   if (!openai) {
@@ -204,12 +218,13 @@ export async function searchKnowledge(
     const similarity = sql<number>`1 - (${knowledgeChunks.embedding} <=> ${embeddingStr}::vector)`;
     const distance = sql`${knowledgeChunks.embedding} <=> ${embeddingStr}::vector`;
 
-    const result = await db
+    const baseQuery = db
       .select({
         chunk: knowledgeChunks.chunk,
         competitorId: knowledgeChunks.competitorId,
         source: scrapedPages.source,
         url: scrapedPages.url,
+        title: scrapedPages.title,
         score: similarity,
       })
       .from(knowledgeChunks)
@@ -219,8 +234,14 @@ export async function searchKnowledge(
           eq(knowledgeChunks.userId, userId),
           inArray(knowledgeChunks.competitorId, competitorIds)
         )
-      )
-      .orderBy(distance)
+      );
+
+    const result = await (isVideoLinkQuery(query)
+      ? baseQuery.orderBy(
+          sql`CASE WHEN ${scrapedPages.source} = 'youtube_video' THEN 0 ELSE 1 END`,
+          distance
+        )
+      : baseQuery.orderBy(distance))
       .limit(topK);
 
     if (result.length === 0) {
@@ -232,6 +253,7 @@ export async function searchKnowledge(
       competitorId: row.competitorId,
       source: row.source,
       url: row.url,
+      title: row.title || '',
       score: Number(row.score),
     }));
   } catch (error) {

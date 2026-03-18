@@ -16,6 +16,8 @@ interface Competitor {
   status: string | null;
   lastScrapedAt: string | null;
   createdAt: string | null;
+  pageCount?: number;
+  sourceSummary?: Array<{ source: string; count: number }>;
 }
 
 function timeAgo(date: string) {
@@ -176,6 +178,15 @@ function statusLabel(status: string | null) {
   return 'Idle';
 }
 
+function sourceLabel(source: string) {
+  if (source === 'youtube_video') return 'YouTube';
+  if (source === 'search') return 'Search';
+  if (source === 'website') return 'Website';
+  if (source === 'reviews') return 'Reviews';
+  if (source === 'news') return 'News';
+  return source.replace(/_/g, ' ');
+}
+
 function CompetitorCard({
   competitor,
   onDeleted,
@@ -247,15 +258,23 @@ function CompetitorCard({
       </div>
 
       <div className={dashboardStyles.sourceRow}>
-        <span className={dashboardStyles.sourcePill}>Website</span>
-        <span className={dashboardStyles.sourcePill}>Search</span>
-        <span className={dashboardStyles.sourcePill}>News</span>
-        <span className={dashboardStyles.sourcePill}>Reviews</span>
+        {(competitor.sourceSummary && competitor.sourceSummary.length > 0 ? competitor.sourceSummary : [
+          { source: 'website', count: 0 },
+          { source: 'search', count: 0 },
+        ]).map((entry) => (
+          <span key={entry.source} className={dashboardStyles.sourcePill}>
+            {sourceLabel(entry.source)}{entry.count > 0 ? ` · ${entry.count}` : ''}
+          </span>
+        ))}
       </div>
 
       <div className={dashboardStyles.cardFoot}>
         <span className={dashboardStyles.scrapeNote}>
-          {competitor.lastScrapedAt ? `Last refreshed ${timeAgo(competitor.lastScrapedAt)}` : 'Not scraped yet'}
+          {competitor.pageCount && competitor.pageCount > 0
+            ? `${competitor.pageCount} sources stored${competitor.lastScrapedAt ? ` · refreshed ${timeAgo(competitor.lastScrapedAt)}` : ''}`
+            : competitor.lastScrapedAt
+              ? `Refreshed ${timeAgo(competitor.lastScrapedAt)}`
+              : 'Not scraped yet'}
         </span>
 
         <div className={dashboardStyles.cardActions}>
@@ -270,6 +289,10 @@ function CompetitorCard({
 
           <Link href={`/chat?competitor=${competitor.id}`} className={`btn btn-primary btn-sm ${dashboardStyles.chatLink}`}>
             Chat
+          </Link>
+
+          <Link href={`/dashboard/${competitor.id}`} className="btn btn-secondary btn-sm">
+            Details
           </Link>
 
           <button className={`btn btn-danger btn-sm ${dashboardStyles.deleteButton}`} onClick={handleDelete} type="button">

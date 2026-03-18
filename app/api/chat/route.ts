@@ -4,6 +4,7 @@ import { db } from '@/lib/db';
 import { competitors } from '@/lib/db/schema';
 import { and, eq, inArray } from 'drizzle-orm';
 import { scoutAgent } from '@/lib/agent';
+import { scrapeYouTubeVideos } from '@/lib/apify';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -21,6 +22,73 @@ type ChatErrorPayload = {
 };
 
 const EMPTY_RESPONSE_MESSAGE = 'The model returned no text. Check OpenRouter credits, reduce OPENROUTER_MAX_OUTPUT_TOKENS, or try again.';
+
+function isYouTubeLinkQuery(query: string, selectedCompetitors: Array<{ website: string | null; name: string }>): boolean {
+  const mentionsYouTube = /\byoutube\b/i.test(query);
+  const asksForVideos = /\b(video|videos|watch|links?)\b/i.test(query);
+  const selectedYouTube = selectedCompetitors.some((competitor) =>
+    /youtube\.com|youtu\.be/i.test(competitor.website || '') || /youtube/i.test(competitor.name)
+  );
+
+  return (mentionsYouTube && asksForVideos) || (selectedYouTube && asksForVideos);
+}
+
+function extractYouTubeTopic(query: string): string {
+  return query
+    .replace(/\byoutube\b/gi, ' ')
+    .replace(/\b(video links?|videos?|watch links?)\b/gi, ' ')
+    .replace(/\bcan you\b/gi, ' ')
+    .replace(/\bscrape\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function streamStaticResponse(content: string): Response {
+  const encoder = new TextEncoder();
+  const readableStream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode(`data: ${JSON.stringify({ content })}\n\n`));
+      controller.enqueue(encoder.encode('data: [DONE]\n\n'));
+      controller.close();
+    },
+  });
+
+  return new Response(readableStream, {
+    headers: {
+      'Content-Type': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+      Connection: 'keep-alive',
+    },
+  });
+}
+
+async function handleDirectYouTubeQuery(query: string): Promise<Response> {
+  const topic = extractYouTubeTopic(query) || query;
+  const results = await scrapeYouTubeVideos(topic);
+
+  if (results.length === 0) {
+    return streamStaticResponse(
+      `I did not retrieve any YouTube video URLs for "${topic}" in this run. Try a more specific topic or run the search again.`
+    );
+  }
+
+  const content = [
+    `Here are fresh YouTube video links about "${topic}":`,
+    '',
+    ...results.map((item, index) => {
+      const snippet = item.text
+        .replace(/^Title:\s*/i, '')
+        .replace(/\nURL:.*$/i, '')
+        .replace(/^.*Snippet:\s*/is, '')
+        .trim();
+      return `${index + 1}. ${item.title || 'Untitled YouTube video'}\n${item.url}${snippet ? `\n${snippet}` : ''}`;
+    }),
+    '',
+    'Source: youtube_video results gathered from a fresh search run.',
+  ].join('\n');
+
+  return streamStaticResponse(content);
+}
 
 function normalizeChatError(error: unknown): { status: number; payload: ChatErrorPayload } {
   const errorWithMessage = error as {
@@ -119,6 +187,11 @@ export async function POST(req: NextRequest) {
 
   const systemNote = `\n\n[CONTEXT: ${competitorContext}]`;
   const lastMessage = recentMessages[recentMessages.length - 1];
+
+  if (typeof lastMessage?.content === 'string' && isYouTubeLinkQuery(lastMessage.content, selectedCompetitors)) {
+    return handleDirectYouTubeQuery(lastMessage.content);
+  }
+
   const augmentedMessages = [
     ...recentMessages.slice(0, -1),
     { ...lastMessage, content: `${lastMessage.content}${systemNote}` },

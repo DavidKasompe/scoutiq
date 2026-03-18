@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { competitors } from '@/lib/db/schema';
-import { eq } from 'drizzle-orm';
+import { competitors, scrapedPages } from '@/lib/db/schema';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { v4 as uuidv4 } from 'uuid';
 import { refreshCompetitorKnowledge } from '@/lib/competitor-scrape';
 
@@ -32,7 +32,47 @@ export async function GET(req: NextRequest) {
       .where(eq(competitors.userId, session.user.id))
       .orderBy(competitors.createdAt);
 
-    return NextResponse.json(userCompetitors);
+    if (userCompetitors.length === 0) {
+      return NextResponse.json([]);
+    }
+
+    const competitorIds = userCompetitors.map((competitor) => competitor.id);
+
+    const pageStats = await db
+      .select({
+        competitorId: scrapedPages.competitorId,
+        pageCount: sql<number>`count(*)::int`,
+      })
+      .from(scrapedPages)
+      .where(inArray(scrapedPages.competitorId, competitorIds))
+      .groupBy(scrapedPages.competitorId);
+
+    const sourceStats = await db
+      .select({
+        competitorId: scrapedPages.competitorId,
+        source: scrapedPages.source,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(scrapedPages)
+      .where(inArray(scrapedPages.competitorId, competitorIds))
+      .groupBy(scrapedPages.competitorId, scrapedPages.source);
+
+    const pageCountMap = new Map(pageStats.map((row) => [row.competitorId, row.pageCount]));
+    const sourceSummaryMap = new Map<string, Array<{ source: string; count: number }>>();
+
+    for (const row of sourceStats) {
+      const entries = sourceSummaryMap.get(row.competitorId) || [];
+      entries.push({ source: row.source, count: row.count });
+      sourceSummaryMap.set(row.competitorId, entries);
+    }
+
+    return NextResponse.json(
+      userCompetitors.map((competitor) => ({
+        ...competitor,
+        pageCount: pageCountMap.get(competitor.id) || 0,
+        sourceSummary: (sourceSummaryMap.get(competitor.id) || []).sort((a, b) => b.count - a.count),
+      }))
+    );
   } catch (error) {
     console.error('Failed to load competitors:', error);
     return NextResponse.json({ error: getDbErrorMessage(error) }, { status: 500 });
@@ -75,7 +115,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const [competitor] = await db.select().from(competitors).where(eq(competitors.id, id));
-    return NextResponse.json(competitor, { status: 201 });
+    return NextResponse.json({ ...competitor, pageCount: 0, sourceSummary: [] }, { status: 201 });
   } catch (error) {
     console.error('Failed to fetch newly created competitor:', error);
     return NextResponse.json({ error: getDbErrorMessage(error) }, { status: 500 });
