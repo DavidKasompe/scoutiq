@@ -1,0 +1,399 @@
+.scopeHeader {
+  padding: 6px 8px 18px;
+}
+
+.scopeText {
+  margin-top: 8px;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--text-muted);
+}
+
+.scopeList {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-right: 4px;
+}
+
+.scopeItem {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+
+.scopeItem:hover {
+  background: var(--bg-soft);
+}
+
+.scopeAvatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  background: var(--bg-hover);
+  display: grid;
+  place-items: center;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-white);
+  flex-shrink: 0;
+}
+
+.scopeMeta {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.scopeName {
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--text-white);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scopeCategory {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scopeFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 8px 4px;
+  margin-top: 8px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.scopeFooterLink {
+  color: #d5d5d5;
+  font-size: 0.88rem;
+}
+
+.scopeFooterLink:hover {
+  color: var(--text-white);
+}
+
+.workspaceBody {
+  min-height: calc(100vh - 72px);
+  display: flex;
+  flex-direction: column;
+}
+
+.summaryBar {
+  min-height: 72px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  padding: 18px 32px;
+  border-bottom: 1px solid var(--border);
+}
+
+.summaryCard {
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--bg-card);
+  padding: 16px 18px;
+}
+
+.summaryLabel {
+  font-size: 0.76rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.summaryValue {
+  margin-top: 8px;
+  font-size: 1.65rem;
+  font-weight: 600;
+  color: var(--text-white);
+  letter-spacing: -0.03em;
+}
+
+.summaryNote {
+  margin-top: 4px;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+
+.contentWrap {
+  padding: 28px 32px 32px;
+}
+
+.contentHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+.contentTitle {
+  font-size: 1.85rem;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  color: var(--text-white);
+}
+
+.contentSubtitle {
+  margin-top: 8px;
+  font-size: 0.98rem;
+  color: var(--text-muted);
+  max-width: 620px;
+}
+
+.addButton {
+  min-width: 152px;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.cardTop {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.cardIdentity {
+  min-width: 0;
+  flex: 1;
+}
+
+.cardName {
+  font-size: 1.02rem;
+  font-weight: 600;
+  color: var(--text-white);
+}
+
+.cardCategory {
+  margin-top: 4px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.statusBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-soft);
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  white-space: nowrap;
+}
+
+.statusReady {
+  color: #8ee0b8;
+}
+
+.statusScraping {
+  color: #f2c46b;
+}
+
+.statusError {
+  color: #ff9a9a;
+}
+
+.statusDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.metaList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.metaRow {
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  display: flex;
+  gap: 8px;
+}
+
+.metaLabel {
+  color: var(--text-muted);
+  min-width: 40px;
+}
+
+.metaLink {
+  color: #d5d5d5;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.metaLink:hover {
+  color: var(--text-white);
+}
+
+.sourceRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sourcePill {
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+}
+
+.cardFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 4px;
+}
+
+.scrapeNote {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.cardActions {
+  display: flex;
+  gap: 8px;
+}
+
+.chatLink {
+  min-width: 88px;
+}
+
+.deleteButton {
+  min-width: 42px;
+}
+
+.emptyState {
+  min-height: 420px;
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--border-bright);
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.02);
+  padding: 32px;
+  text-align: center;
+}
+
+.emptyInner {
+  max-width: 420px;
+}
+
+.emptyKicker {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.emptyTitle {
+  margin-top: 10px;
+  font-size: 1.8rem;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  color: var(--text-white);
+}
+
+.emptyText {
+  margin-top: 12px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+.emptyAction {
+  margin-top: 18px;
+}
+
+.modalForm {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.modalHint {
+  margin-top: 6px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
+@media (max-width: 1180px) {
+  .summaryBar {
+    grid-template-columns: 1fr;
+  }
+
+  .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 960px) {
+  .contentWrap,
+  .summaryBar {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+}
+
+@media (max-width: 640px) {
+  .contentHeader {
+    flex-direction: column;
+  }
+
+  .addButton {
+    width: 100%;
+  }
+
+  .cardTop,
+  .cardFoot {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .cardActions {
+    width: 100%;
+  }
+
+  .cardActions :global(.btn) {
+    flex: 1;
+  }
+}

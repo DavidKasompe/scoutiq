@@ -1,0 +1,51 @@
+{
+  "title": "ScoutIQ Competitor Intelligence Input",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "name": {
+      "title": "Competitor Name",
+      "type": "string",
+      "description": "The company to research."
+    },
+    "website": {
+      "title": "Website URL",
+      "type": "string",
+      "description": "Primary website for the competitor.",
+      "editor": "textfield"
+    },
+    "category": {
+      "title": "Category",
+      "type": "string",
+      "description": "Optional market segment."
+    },
+    "includeWebsite": {
+      "title": "Include Website Crawl",
+      "type": "boolean",
+      "default": true
+    },
+    "includeSearch": {
+      "title": "Include Search Results",
+      "type": "boolean",
+      "default": true
+    },
+    "includeReviews": {
+      "title": "Include Reviews",
+      "type": "boolean",
+      "default": true
+    },
+    "maxWebsitePages": {
+      "title": "Max Website Pages",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50,
+      "default": 10
+    },
+    "searchQuery": {
+      "title": "Custom Search Query",
+      "type": "string",
+      "description": "Optional override for the default competitor search query."
+    }
+  },
+  "required": ["name"]
+}

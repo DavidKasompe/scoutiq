@@ -1,0 +1,32 @@
+{
+  "competitor": {
+    "name": "ExampleCo",
+    "website": "https://example.com",
+    "category": "SaaS"
+  },
+  "runMeta": {
+    "sourcesRequested": ["website", "search", "reviews"],
+    "sourcesCompleted": ["website", "search"],
+    "generatedAt": "2026-03-18T08:00:00.000Z"
+  },
+  "items": [
+    {
+      "source": "website",
+      "url": "https://example.com/pricing",
+      "title": "Pricing",
+      "text": "ExampleCo offers tiered pricing for small and mid-market teams."
+    },
+    {
+      "source": "search",
+      "url": "https://thirdparty.com/exampleco-review",
+      "title": "ExampleCo review",
+      "text": "Review summary and product positioning."
+    }
+  ],
+  "summary": {
+    "pricing": ["Tiered plans detected"],
+    "features": ["Automation", "Reporting"],
+    "reviews": ["Review data unavailable in this run"],
+    "notes": ["Prepared for downstream embedding or chat retrieval."]
+  }
+}

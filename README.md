@@ -1,36 +1,81 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ScoutIQ
 
-## Getting Started
+ScoutIQ is a competitive intelligence app built with Next.js, Apify, optional OpenAI embeddings, pgvector, and an OpenRouter-backed Mastra agent.
 
-First, run the development server:
+## What It Does
+
+- Tracks competitors per signed-in user
+- Scrapes live website, search, and review data through Apify Actors
+- Chunks and embeds scraped content into a pgvector knowledge base
+- Lets users chat against that live competitor dataset
+
+## Stack
+
+- Next.js App Router
+- Better Auth
+- Drizzle ORM + PostgreSQL + pgvector
+- Apify Actors via `apify-client`
+- Mastra agent + OpenRouter for chat generation
+
+## Environment Variables
+
+Copy values into `.env.local`:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+APIFY_API_TOKEN=
+APIFY_WEBSITE_ACTOR_ID=apify/website-content-crawler
+APIFY_LINKEDIN_ACTOR_ID=
+APIFY_DOMAIN_ACTORS=
+OPENROUTER_API_KEY=
+OPENROUTER_MODEL=openai/gpt-4.1-mini
+OPENROUTER_MAX_OUTPUT_TOKENS=1200
+DATABASE_URL=
+BETTER_AUTH_SECRET=
+BETTER_AUTH_URL=http://localhost:3000
+NEXT_PUBLIC_BETTER_AUTH_URL=http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`OPENAI_API_KEY` is now optional. If it is missing or out of quota, ScoutIQ falls back to keyword retrieval from stored scraped pages instead of failing ingestion.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Local Development
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm install
+npm run dev
+```
 
-## Learn More
+The app is in `C:\Users\user\Desktop\Apify\scoutiq`, not the parent folder.
 
-To learn more about Next.js, take a look at the following resources:
+## Main Flow
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Add a competitor from the dashboard.
+2. The app runs Apify scrapers for website content, Google search, and Trustpilot where possible.
+3. Scraped pages are stored, chunked, and embedded.
+4. Chat queries search stored competitor data and answer with the Mastra agent.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Apify Actor Selection
 
-## Deploy on Vercel
+The default site crawler is controlled by `APIFY_WEBSITE_ACTOR_ID`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+LinkedIn can be routed through a dedicated actor with `APIFY_LINKEDIN_ACTOR_ID`.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+For harder domains, you can plug in domain-specific Actors with `APIFY_DOMAIN_ACTORS` as a JSON object.
+
+```json
+{"linkedin.com":"your-user/linkedin-company-jobs-actor","github.com":"apify/website-content-crawler"}
+```
+
+This keeps the generic crawler for most websites while letting you route special domains to custom Apify Actors.
+
+If a website crawl fails or gets blocked, ScoutIQ now falls back to search-based collection instead of failing the full scrape.
+
+The custom Actor field is intended for website/domain-specific crawlers. Search-only actors like `apify/google-search-scraper` are rejected for website crawling.
+
+## Apify Hackathon Deliverable
+
+This repo already uses Apify as the live web-data layer. To make the submission easier to judge as an Apify-style deliverable, the Actor handoff assets are in [docs/apify-actor-deliverable.md](/C:/Users/user/Desktop/Apify/scoutiq/docs/apify-actor-deliverable.md), [docs/actor-input-schema.json](/C:/Users/user/Desktop/Apify/scoutiq/docs/actor-input-schema.json), and [docs/actor-output-example.json](/C:/Users/user/Desktop/Apify/scoutiq/docs/actor-output-example.json).
+
+The proposed Actor is a reusable competitor-intelligence collection step that can either:
+
+- run independently and return structured competitor intelligence, or
+- feed this web app as its retrieval/data-ingestion backend.
