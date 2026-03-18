@@ -89,76 +89,68 @@ export default function LandingPage() {
       <header className={styles.navbar}>
         <Link href="/" className={styles.brand}>
           <span className={styles.brandMark}>S</span>
-          <span className={styles.brandText}>ScoutIQ</span>
         </Link>
 
         <nav className={styles.navLinks} aria-label="Landing page">
+          <a href="#product">Product</a>
           <a href="#features">Features</a>
-          <a href="#workflow">How it works</a>
+          <a href="#workflow">Workflow</a>
           <a href="#use-cases">Use cases</a>
+          <a href="#footer">About</a>
         </nav>
 
         <div className={styles.navActions}>
           <Link href="/login" className={styles.navLogin}>
             Log in
           </Link>
+          <Link href="/signup" className={styles.navSignup}>
+            Sign up
+          </Link>
         </div>
       </header>
 
       <main className={styles.main}>
-        <section className={styles.hero}>
+        <section id="product" className={styles.hero}>
+          <div className={styles.heroAnnouncement}>
+            <span className={styles.heroAnnouncementDot} />
+            <span>Powered by Apify live web data</span>
+          </div>
+
           <div className={styles.heroCopy}>
-            <div className={styles.badge}>Built on Apify for live web data workflows</div>
             <h1>
-              Competitive intelligence that feels
-              <span> current, grounded, and usable.</span>
+              Track competitors
+              <span> with live web data.</span>
             </h1>
             <p>
-              ScoutIQ combines Apify-powered collection, structured competitor tracking, and chat-based analysis so teams can move from raw web data to clear answers fast.
+              ScoutIQ gives teams a cleaner way to monitor websites, search results, hiring signals, and video content, then turn that data into grounded answers inside one workspace.
             </p>
 
             <div className={styles.heroActions}>
               <Link href="/login" className={styles.primaryCta}>
-                Log in to ScoutIQ
+                Log in
               </Link>
-              <a href="#workflow" className={styles.secondaryCta}>
-                See how it works
-              </a>
-            </div>
-
-            <div className={styles.heroMeta}>
-              <span>Live scraping via Apify Actors</span>
-              <span>Competitor workspace + chat</span>
-              <span>Built for startup teams and operators</span>
+              <Link href="/signup" className={styles.secondaryCta}>
+                Start free
+              </Link>
             </div>
           </div>
 
-          <div className={styles.heroPanel}>
-            <div className={styles.panelHeader}>
-              <div>
-                <p>ScoutIQ Brief</p>
-                <h2>Signal without the noise</h2>
-              </div>
-              <span>Live</span>
-            </div>
-
-            <div className={styles.panelGrid}>
-              <article className={styles.metricCard}>
-                <span>Collection layer</span>
-                <strong>Apify-powered</strong>
-                <p>General crawlers, custom Actors, and fallback collection paths.</p>
-              </article>
-              <article className={styles.metricCard}>
-                <span>Research surface</span>
-                <strong>Dashboard + chat</strong>
-                <p>Track competitors visually, then interrogate the data in one place.</p>
-              </article>
-              <article className={styles.metricCard}>
-                <span>Business value</span>
-                <strong>Actionable answers</strong>
-                <p>Pricing moves, hiring trends, messaging shifts, and release activity.</p>
-              </article>
-            </div>
+          <div className={styles.heroStrip}>
+            <article className={styles.metricCard}>
+              <span>Collection layer</span>
+              <strong>Apify-powered</strong>
+              <p>Website crawlers, custom Actors, and fallback search collection in one flow.</p>
+            </article>
+            <article className={styles.metricCard}>
+              <span>Workspace</span>
+              <strong>Dashboard + chat</strong>
+              <p>Track companies visually, then ask structured questions against the data.</p>
+            </article>
+            <article className={styles.metricCard}>
+              <span>Output</span>
+              <strong>Usable intelligence</strong>
+              <p>Links, findings, comparisons, and source-backed answers built for decisions.</p>
+            </article>
           </div>
         </section>
 
@@ -235,7 +227,7 @@ export default function LandingPage() {
         </section>
       </main>
 
-      <footer className={styles.footer}>
+      <footer id="footer" className={styles.footer}>
         <div className={styles.footerBrand}>
           <span className={styles.brandMark}>S</span>
           <div>
